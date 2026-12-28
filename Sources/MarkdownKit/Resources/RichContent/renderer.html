@@ -1,0 +1,61 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; img-src data: file:; media-src data: file:; connect-src 'none'; frame-src 'none'">
+<style>
+html,body{margin:0;padding:0;background:#ffffff;color:#080808;overflow:hidden}
+#content{display:inline-block;box-sizing:border-box;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;vertical-align:top;overflow:hidden}
+#content svg{width:100%;height:auto;max-height:480px;display:block}
+#content svg text{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,"PingFang SC",sans-serif}
+pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font:13px Menlo,monospace}
+img,video{max-width:100%}
+</style>
+</head>
+<body><div id="content"></div>
+<script>
+window.renderMarkdownHTMLContent=async function(request){
+  const root=document.getElementById('content');
+  root.replaceChildren();
+  const fragment=request.kind==='html'&&request.htmlPresentation==='fragment';
+  const dark=request.dark&&fragment;
+  // A whole page is drawn by its own styles, on its own body, and at least as tall as its place.
+  const page=request.kind==='html'&&!fragment&&/<(!doctype|html|body)\b/i.test(request.source);
+  const canvas=fragment?'transparent':page?'':'#ffffff';
+  document.documentElement.style.background=canvas;
+  document.documentElement.style.colorScheme=dark?'dark':'light';
+  document.body.style.background=canvas;
+  document.body.style.setProperty('min-height',page?'400px':'','important');
+  document.body.style.boxSizing=page?'border-box':'';
+  root.style.display=page?'block':'';
+  root.style.width=request.inline||page?'auto':request.width+'px';
+  root.style.maxWidth=request.width+'px';
+  root.style.color=page?'':dark?'#ffffff':'#080808';
+  root.style.background=canvas;
+  if(request.kind==='html'){
+    // Parse into an inert template so nothing loads or runs before it is cleaned.
+    const template=document.createElement('template');
+    template.innerHTML=request.source;
+    template.content.querySelectorAll('script,iframe,object,embed').forEach(element=>element.remove());
+    template.content.querySelectorAll('*').forEach(element=>{
+      for(const attribute of [...element.attributes]){
+        const name=attribute.name.toLowerCase();
+        const value=attribute.value.trim().toLowerCase();
+        if(name.startsWith('on')||value.startsWith('javascript:'))element.removeAttribute(attribute.name);
+      }
+    });
+    root.replaceChildren(template.content);
+  }else{
+    const code=document.createElement('pre');
+    code.textContent=request.source;
+    root.appendChild(code);
+  }
+  await document.fonts.ready;
+  await new Promise(resolve=>setTimeout(resolve,30));
+  if(page)return {width:request.width,height:Math.max(1,Math.ceil(document.documentElement.getBoundingClientRect().height))};
+  const bounds=root.getBoundingClientRect();
+  return {width:Math.max(1,Math.ceil(Math.min(request.width,bounds.width))),height:Math.max(1,Math.ceil(bounds.height))};
+};
+</script>
+</body>
+</html>

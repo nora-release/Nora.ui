@@ -1,0 +1,124 @@
+MIT License
+
+Copyright (c) 2026 Nora contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+--------------------------------------------------------------------------------
+
+Third-party work in this repository
+
+Parts of this repository are taken from, or written after, the projects below.
+Each is under the MIT License: the permission notice and the disclaimer above
+apply to it as well, under the copyright named with it.
+
+LobeHub UI
+https://github.com/lobehub/lobe-ui
+Copyright (c) 2023 LobeHub
+  The controls in Sources/NoraUI are written in Swift after its React
+  components: their props, looks, sizes and behaviour, and the texts of their
+  demos in Sources/UIExamples. Sources/MarkdownKit sets Markdown by its
+  typography. None of its logos or icons are here.
+
+CopilotKit
+https://github.com/CopilotKit/CopilotKit
+Copyright (c) Atai Barkai
+  LobeHub UI adapted its Agenda, ButtonGroup and ChipSelect, which those here
+  follow.
+
+@rc-component/picker
+https://github.com/react-component/picker
+Copyright (c) 2019-present react-component
+  LobeHub UI's DatePicker runs on a fork of it; how fields, ranges and formats
+  behave in Sources/NoraUI/DatePicker follows it.
+
+Emoji Mart
+https://github.com/missive/emoji-mart
+Copyright (c) Missive.
+  Sources/NoraUI/EmojiPicker/Emoji.json is made from its data, and the picker's
+  panel is after its Picker.
+
+boring-avatars
+https://github.com/boringdesigners/boring-avatars
+Copyright (c) 2021 boringdesigners
+  Sources/NoraUI/Avatar/AvatarPattern.swift draws its generated avatars.
+
+ChatKit
+https://github.com/LodyAI/ChatKit
+Copyright (c) 2026 Innei
+  Sources/ContentKit/Streaming/TextReveal.swift, TextFade.swift and their tests
+  are adapted from it.
+
+Hugeicons, the free stroke-rounded set
+https://github.com/hugeicons/hugeicons-react
+Copyright (c) 2024 Halal Labs
+  The artwork in Sources/Hugeicons and Sources/Icones, taken from the set as
+  Iconify publishes it (@iconify-json/hugeicons).
+
+Catppuccin Icons for VSCode
+https://github.com/catppuccin/vscode-icons
+Copyright (c) 2023 Catppuccin
+Copyright (c) 2023 thang-nm
+  The file type icons in Sources/CodeKit/FileIcons, and which file or folder
+  each stands for.
+
+Shiki
+https://github.com/shikijs/shiki
+Copyright (c) 2021 Pine Wu
+Copyright (c) 2023 Anthony Fu <https://github.com/antfu>
+  The names, aliases and extensions of languages in
+  Sources/CodeKit/Resources/languages.json.
+
+Vercel Theme for VS Code
+https://github.com/gantoreno/vscode-vercel
+Copyright (c) 2024 Gabriel Moreno
+  The code themes in Sources/CodeKit/Resources/CodeThemes, and the Vercel
+  theme's colours in Sources/ThemeKit.
+
+Vitesse Theme for VS Code
+https://github.com/antfu/vscode-theme-vitesse
+Copyright (c) 2020 Primer
+Copyright (c) 2021 Anthony Fu
+  The Vitesse theme's colours in Sources/ThemeKit.
+
+GitHub's VS Code themes
+https://github.com/primer/github-vscode-theme
+Copyright (c) 2020 Primer
+  The GitHub theme's colours in Sources/ThemeKit.
+
+--------------------------------------------------------------------------------
+
+Libraries it builds with
+
+These are fetched by Swift Package Manager and are not in this repository. Each
+keeps its own license, and an app that ships this package ships them too.
+
+  shiki-swift: MIT
+  SwiftMath: MIT
+  MarkdownView, Litext, DisplayLink: MIT
+  beautiful-mermaid-swift: MIT
+  MermaidKit: MIT
+  LRUCache: MIT
+  elk-swift: Eclipse Public License 2.0
+  swift-cmark: BSD 2-Clause and others, see its COPYING
+  swift-collections: Apache License 2.0
+
+The licenses of those drawn into Markdown, code and formulas are copied beside
+the sources that use them, under Sources/*/Resources, and are carried in the
+built app.

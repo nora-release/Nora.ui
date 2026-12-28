@@ -1,0 +1,9 @@
+{
+  "name": "nora-ui-scripts",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@11.5.3",
+  "devDependencies": {
+    "@iconify-json/hugeicons": "^1.2.37"
+  }
+}
