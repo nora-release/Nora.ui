@@ -8,6 +8,8 @@ public struct TextFade {
   /// How much appended text shares one birth time.
   public var unit: StreamUnit
   public var reducedMotion = false
+  /// How long appended text is kept as active; as long as an answer's takes to blur in unless set.
+  public var duration: Double?
   public init(unit: StreamUnit = .letter) { self.unit = unit }
   public struct RangeFade {
     public let range: NSRange
@@ -16,12 +18,10 @@ public struct TextFade {
       StreamEffect.BlurIn.appearance(age: time - start, reducedMotion: reducedMotion)
     }
     public func opacity(at time: Double) -> Double { appearance(at: time).opacity }
-    func isSettled(at time: Double, reducedMotion: Bool) -> Bool {
-      StreamEffect.BlurIn.isSettled(age: time - start, reducedMotion: reducedMotion)
-    }
   }
   private var text = ""
-  private var length = 0
+  /// How long the text is, in UTF-16 units.
+  public private(set) var length = 0
   private var lastUpdate: Double?
   public private(set) var active: [RangeFade] = []
 
@@ -29,7 +29,7 @@ public struct TextFade {
     // MarkdownView terminates paragraphs with a synthetic newline. Ignore that
     // invisible terminator so appends still take the suffix-only path.
     let next = text.last?.isNewline == true ? String(text.dropLast()) : text
-    active.removeAll { $0.isSettled(at: time, reducedMotion: reducedMotion) }
+    prune(at: time)
     if reset || !animate {
       self.text = next
       length = next.utf16.count
@@ -115,8 +115,16 @@ public struct TextFade {
 
   /// Drops the units that have settled by `time`.
   public mutating func prune(at time: Double) {
-    active.removeAll { $0.isSettled(at: time, reducedMotion: reducedMotion) }
+    let lasting = lasting
+    active.removeAll { time - $0.start >= lasting }
   }
 
-  public func isAnimating(at time: Double) -> Bool { active.contains { !$0.isSettled(at: time, reducedMotion: reducedMotion) } }
+  /// Ends the units in flight.
+  public mutating func settle() { active = [] }
+
+  public func isAnimating(at time: Double) -> Bool { active.contains { time - $0.start < lasting } }
+
+  private var lasting: Double {
+    reducedMotion ? StreamEffect.BlurIn.reducedDuration : duration ?? StreamTuning.current.answer.blurDuration
+  }
 }

@@ -79,17 +79,6 @@ struct MarkdownStreamedBodyTests {
         #expect(!body.streamLabel.isAnimating)
     }
 
-    @Test("settled code stays settled when more letters are chosen to show stand-ins")
-    func settledCodeStays() {
-        defer { StreamTuning.current = .defaults }
-        let glyphs = MarkdownDecodeGlyphs()
-        glyphs.reset(length: 40)
-        StreamTuning.current.decodeTail = 30
-        #expect(!glyphs.isAnimating)
-        glyphs.grow(to: 41)
-        #expect(glyphs.isAnimating)
-    }
-
     private func until(_ isMet: () -> Bool) async throws {
         for _ in 0 ..< 200 where !isMet() { try await Task.sleep(for: .milliseconds(10)) }
     }

@@ -27,6 +27,7 @@ public final class MarkdownBodyView: MarkdownStreamView, MarkdownEmbeddedSelecti
     }
 
     private let attachments = MarkdownAttachments()
+    private let arrivalAnimator = MarkdownArrivalAnimator()
     private let decorations = MarkdownBodyLineRenderer()
     private let metadataStorage = NSTextStorage()
     private let textContainerView = MarkdownTextContainer()
@@ -57,7 +58,7 @@ public final class MarkdownBodyView: MarkdownStreamView, MarkdownEmbeddedSelecti
         addSubview(textContainerView)
         textContainerView.addSubview(textLabelView)
         theme = MarkdownBodyTheme.make()
-        animator = MarkdownBlurInAnimator()
+        animator = arrivalAnimator
         streamLabel.animationPolicy = LTXClosureAnimationPolicy { [weak self] context in
             guard let self else { return false }
             // The last of the text fades in as the rest did, and a new style leaves what is fading in to finish.
@@ -176,6 +177,7 @@ public final class MarkdownBodyView: MarkdownStreamView, MarkdownEmbeddedSelecti
             clearSelection()
         }
         displayedSource = source
+        arrivalAnimator.appearance = effectiveAppearance
         if !metadataStorage.isEqual(to: source) { metadataStorage.setAttributedString(source) }
         let width = max(1, bounds.width)
         textLabelView.preferredMaxLayoutWidth = width

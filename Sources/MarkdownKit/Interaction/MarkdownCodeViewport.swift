@@ -1,5 +1,4 @@
 import AppKit
-import ContentKit
 
 @MainActor
 final class MarkdownCodeViewport: NSView {
@@ -8,12 +7,12 @@ final class MarkdownCodeViewport: NSView {
     let scrollView = MarkdownTableScrollView()
     private let document = MarkdownCodeDocumentView()
     private var configuredContent: NSAttributedString?
-    private let decode = MarkdownDecodeGlyphs()
-    private lazy var decodeTicker = MarkdownFrameTicker { [weak self] time in
+    private let arriving = MarkdownArrivingGlyphs(.code)
+    private lazy var arrivingTicker = MarkdownFrameTicker { [weak self] _ in
         guard let self else { return false }
-        decode.advance(at: time)
+        arriving.advance()
         textView.needsDisplay = true
-        return decode.isAnimating
+        return arriving.isAnimating
     }
 
     override var isFlipped: Bool { true }
@@ -33,7 +32,7 @@ final class MarkdownCodeViewport: NSView {
         textView.exposesTextArea = true
         textView.textContainer?.widthTracksTextView = false
         textView.textContainer?.heightTracksTextView = false
-        (textView.layoutManager as? MarkdownTextLayoutManager)?.streamGlyphs = decode
+        (textView.layoutManager as? MarkdownTextLayoutManager)?.streamGlyphs = arriving
         document.addSubview(textView)
         scrollView.documentView = document
         addSubview(scrollView)
@@ -60,7 +59,7 @@ final class MarkdownCodeViewport: NSView {
         if configuredContent?.isEqual(to: code.content) != true {
             let selection = textView.selectedRange()
             let selectedText = textView.selectedText
-            updateDecode(from: configuredContent?.string, to: code.content.string)
+            showArriving(code.content.string, after: configuredContent?.string)
             configuredContent = code.content
             textView.textStorage?.setAttributedString(code.content)
             if let container = textView.textContainer { textView.layoutManager?.ensureLayout(for: container) }
@@ -84,19 +83,12 @@ final class MarkdownCodeViewport: NSView {
         updateGeometry()
     }
 
-    /// Code that grows as it streams shows its newest letters decoding.
-    private func updateDecode(from previous: String?, to next: String) {
-        let length = next.utf16.count
-        guard let previous, length > previous.utf16.count, next.hasPrefix(previous), window != nil,
-              StreamTuning.current.decodesCode, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-        else {
-            decode.reset(length: length)
-            decodeTicker.stop()
-            return
-        }
-        decode.isDark = effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-        decode.grow(to: length)
-        decodeTicker.start(in: self)
+    /// Code that grows as it streams arrives with its effect; any other change shows at once.
+    private func showArriving(_ text: String, after previous: String?) {
+        let grows = previous.map { text.utf16.count > $0.utf16.count && text.hasPrefix($0) } ?? false
+        arriving.appearance = effectiveAppearance
+        arriving.update(text, animate: grows && window != nil)
+        if arriving.isAnimating { arrivingTicker.start(in: self) } else { arrivingTicker.stop() }
     }
 
     override func accessibilityChildren() -> [Any]? { NSAccessibility.unignoredChildren(from: [scrollView]) }
