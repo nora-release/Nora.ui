@@ -7,7 +7,7 @@ Markdown they are drawn with.
 
 ## Install
 
-Swift 6.2, macOS 14 or later.
+It builds with Xcode 27 (Swift 6.4), for macOS 14 or later.
 
 ```swift
 .package(url: "https://github.com/nora-release/Nora.ui.git", from: "0.1.0")
