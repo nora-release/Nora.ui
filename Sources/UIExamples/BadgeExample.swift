@@ -1,3 +1,4 @@
+import Hugeicons
 import SwiftUI
 import ThemeKit
 import NoraUI
@@ -25,6 +26,10 @@ struct BadgeExample: View {
                         Badge(dot: true) { BadgeSquare() }
                         Badge(count: 0, showZero: true) { BadgeSquare() }
                         Badge(count: 4, size: .small) { BadgeSquare() }
+                    }
+                    HStack(spacing: 32) {
+                        Badge(count: "A", size: .mini, color: .hueGray, textColor: .themed { $0.content.surface }) { Icon(.wrench01, size: 16) }
+                        Badge(count: 24, size: .mini, color: .themeAccent, textColor: .onAccent) { Icon(.wrench01, size: 16) }
                     }
                     HStack(spacing: 24) {
                         Badge(count: 12)
@@ -62,7 +67,8 @@ private struct BadgeAPIs: View {
                 .init(property: "dot", description: "Shows a small dot instead of the count", type: "Bool", defaultValue: "false"),
                 .init(property: "overflowCount", description: "The largest number shown before it is capped with +", type: "Int", defaultValue: "99"),
                 .init(property: "showZero", description: "Shows the pill when the count is 0", type: "Bool", defaultValue: "false"),
-                .init(property: "size", description: "The pill's height: default 18, small 14", type: "BadgeSize", defaultValue: ".default"),
+                .init(property: "size", description: "The pill's height: default 18, small 14, mini 12 for an icon, growing away from it", type: "BadgeSize", defaultValue: ".default"),
+                .init(property: "textColor", description: "The label's colour in place of white", type: "Color?", defaultValue: "-"),
                 .init(property: "offset", description: "Nudges the pill by this many points", type: "CGSize", defaultValue: ".zero"),
                 .init(property: "content", description: "What the pill is anchored to", type: "() -> some View", defaultValue: "-"),
             ])

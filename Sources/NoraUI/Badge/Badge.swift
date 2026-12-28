@@ -17,6 +17,7 @@ public struct Badge<Content: View>: View {
     let showZero: Bool
     let size: BadgeSize
     let color: Color?
+    let textColor: Color?
     let offset: CGSize
 
     /// A count pill or dot anchored to the top-right corner of `content`.
@@ -26,8 +27,9 @@ public struct Badge<Content: View>: View {
     ///   - dot: Shows a small dot in place of the count.
     ///   - overflowCount: The largest number shown before it is capped.
     ///   - showZero: Shows the pill when the count is 0.
-    ///   - size: The pill's height: default 18 points, small 14.
+    ///   - size: The pill's height: default 18 points, small 14, mini 12 for an icon, growing away from it.
     ///   - color: The pill's colour in place of the error red.
+    ///   - textColor: The label's colour in place of white, for a pill white cannot be read on.
     ///   - offset: Nudges the pill by this many points.
     public init(
         count: BadgeCount? = nil,
@@ -36,6 +38,7 @@ public struct Badge<Content: View>: View {
         showZero: Bool = false,
         size: BadgeSize = .default,
         color: Color? = nil,
+        textColor: Color? = nil,
         offset: CGSize = .zero,
         @ViewBuilder content: () -> Content
     ) {
@@ -48,6 +51,7 @@ public struct Badge<Content: View>: View {
         self.showZero = showZero
         self.size = size
         self.color = color
+        self.textColor = textColor
         self.offset = offset
     }
 
@@ -67,15 +71,18 @@ public struct Badge<Content: View>: View {
             BadgeStatusView(status: status ?? .default, text: text, color: color)
         } else if let content {
             content.overlay(alignment: .topTrailing) {
-                if let pill {
-                    BadgePill(label: pill, size: size, color: color)
-                        .alignmentGuide(.top) { $0.height / 2 }
-                        .alignmentGuide(.trailing) { $0.width / 2 }
-                        .offset(offset)
+                // SwiftUI drops the guides of a view inside an `if`, so they are the stack's.
+                ZStack {
+                    if let pill {
+                        BadgePill(label: pill, size: size, color: color, textColor: textColor)
+                    }
                 }
+                .alignmentGuide(.top) { $0.height / 2 }
+                .alignmentGuide(.trailing) { size == .mini ? $0.height / 2 : $0.width / 2 }
+                .offset(offset)
             }
         } else if let pill {
-            BadgePill(label: pill, size: size, color: color)
+            BadgePill(label: pill, size: size, color: color, textColor: textColor)
                 .offset(offset)
         }
     }
@@ -98,6 +105,7 @@ extension Badge where Content == EmptyView {
         showZero = false
         size = .default
         self.color = color
+        textColor = nil
         offset = .zero
     }
 
@@ -109,6 +117,7 @@ extension Badge where Content == EmptyView {
         showZero: Bool = false,
         size: BadgeSize = .default,
         color: Color? = nil,
+        textColor: Color? = nil,
         offset: CGSize = .zero
     ) {
         content = nil
@@ -120,27 +129,30 @@ extension Badge where Content == EmptyView {
         self.showZero = showZero
         self.size = size
         self.color = color
+        self.textColor = textColor
         self.offset = offset
     }
 }
 
-/// The pill: white tabular figures in the code font on red, ringed in the container colour; a dot
+/// The pill: tabular figures in the code font, white on red unless told otherwise, ringed in the container colour; a dot
 /// when it has no label.
 struct BadgePill: View {
     let label: String?
     let size: BadgeSize
     let color: Color?
+    var textColor: Color?
 
     var body: some View {
         if let label {
             SwiftUI.Text(label)
-                .font(Font(CodeFont.code(ofSize: 11, weight: .medium)))
+                .font(Font(CodeFont.code(ofSize: size.fontSize, weight: size == .mini ? .semibold : .medium)))
                 .monospacedDigit()
                 .lineLimit(1)
-                .fixedSize()
-                .foregroundStyle(.inkWhite)
-                .padding(.horizontal, 5)
+                .foregroundStyle(textColor ?? .inkWhite)
+                .padding(.horizontal, size.padding)
                 .frame(minWidth: size.height, minHeight: size.height, maxHeight: size.height)
+                // The corner of a small icon offers less room than the label takes.
+                .fixedSize()
                 .background(Capsule().fill(color ?? Color.themed { $0.status.error }))
                 .background(Capsule().inset(by: -1.5).fill(Color.themed { $0.content.surface }))
         } else {

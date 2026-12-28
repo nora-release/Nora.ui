@@ -20,13 +20,27 @@ public enum BadgeStatus: String, CaseIterable, Sendable {
     }
 }
 
-/// A count pill's height: 18 points, or 14.
+/// A count pill's height: 18 points, 14, or 12 for the corner of an icon, which LobeHub UI has no
+/// size for: it starts at the corner and grows away from the icon, so a long label leaves it in sight.
 public enum BadgeSize: String, CaseIterable, Sendable {
     case `default`
     case small
+    case mini
 
     var height: CGFloat {
-        self == .small ? 14 : 18
+        switch self {
+        case .default: 18
+        case .small: 14
+        case .mini: 12
+        }
+    }
+
+    var fontSize: CGFloat {
+        self == .mini ? 9 : 11
+    }
+
+    var padding: CGFloat {
+        self == .mini ? 3 : 5
     }
 }
 

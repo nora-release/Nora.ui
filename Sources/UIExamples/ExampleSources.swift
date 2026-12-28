@@ -2018,6 +2018,9 @@ enum BadgeCode {
     Badge(count: 0, showZero: true) { Square() }
     Badge(count: 4, size: .small) { Square() }
 
+    Badge(count: "A", size: .mini, color: .hueGray, textColor: surface) { Icon(.wrench01, size: 16) }
+    Badge(count: 24, size: .mini, color: .themeAccent, textColor: .onAccent) { Icon(.wrench01, size: 16) }
+
     Badge(count: 12)
     Badge(count: 128, overflowCount: 99)
     """
