@@ -1,4 +1,4 @@
-import CodeKit
+import CoreText
 import SwiftUI
 import ThemeKit
 
@@ -145,14 +145,15 @@ struct BadgePill: View {
     var body: some View {
         if let label {
             SwiftUI.Text(label)
-                .font(Font(CodeFont.code(ofSize: size.fontSize, weight: size == .mini ? .semibold : .medium)))
+                .font(Font(size.font))
                 .monospacedDigit()
                 .lineLimit(1)
-                .foregroundStyle(textColor ?? .inkWhite)
+                .foregroundStyle(.clear)
                 .padding(.horizontal, size.padding)
                 .frame(minWidth: size.height, minHeight: size.height, maxHeight: size.height)
                 // The corner of a small icon offers less room than the label takes.
                 .fixedSize()
+                .overlay { CenteredLabel(label: label, font: size.font, color: textColor ?? .inkWhite) }
                 .background(Capsule().fill(color ?? Color.themed { $0.status.error }))
                 .background(Capsule().inset(by: -1.5).fill(Color.themed { $0.content.surface }))
         } else {
@@ -160,6 +161,35 @@ struct BadgePill: View {
                 .fill(color ?? Color.themed { $0.status.error })
                 .frame(width: 8, height: 8)
         }
+    }
+}
+
+/// Draws a label with the middle of its ink in the middle of the view. Laid-out text takes whole
+/// pixels, which can leave it half a point off, and a pill this small shows it.
+private struct CenteredLabel: View {
+    let label: String
+    let font: NSFont
+    let color: Color
+
+    var body: some View {
+        Canvas { context, size in
+            let line = CTLineCreateWithAttributedString(NSAttributedString(string: label, attributes: [
+                .font: font, NSAttributedString.Key(kCTForegroundColorAttributeName as String): color.resolve(in: context.environment).cgColor,
+            ]))
+            let ink = CTLineGetBoundsWithOptions(line, .useGlyphPathBounds)
+            context.withCGContext { context in
+                // Between pixels when the middle is there.
+                context.setAllowsFontSubpixelPositioning(true)
+                context.setShouldSubpixelPositionFonts(true)
+                context.setAllowsFontSubpixelQuantization(false)
+                context.setShouldSubpixelQuantizeFonts(false)
+                context.textMatrix = CGAffineTransform(scaleX: 1, y: -1)
+                context.textPosition = CGPoint(x: size.width / 2 - ink.midX, y: (size.height + font.capHeight) / 2)
+                CTLineDraw(line, context)
+            }
+        }
+        .accessibilityHidden(true)
+        .allowsHitTesting(false)
     }
 }
 

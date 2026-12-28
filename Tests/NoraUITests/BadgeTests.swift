@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 import Testing
 @testable import NoraUI
@@ -24,6 +25,29 @@ struct BadgeTests {
         #expect(badge.offset == .zero)
         #expect(BadgeSize.default.height == 18)
         #expect(BadgeSize.small.height == 14)
+    }
+
+    @Test("a pill's label is in its middle", arguments: BadgeSize.allCases, ["A", "0", "8"])
+    func centredLabel(size: BadgeSize, label: String) throws {
+        let view = NSHostingView(rootView: BadgePill(label: label, size: size, color: .black, textColor: .white))
+        view.frame = NSRect(origin: .zero, size: view.fittingSize)
+        view.layoutSubtreeIfNeeded()
+        let image = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))
+        view.cacheDisplay(in: view.bounds, to: image)
+        // Where the white is, weighed, in points from the middle.
+        var (weight, right, down) = (0.0, 0.0, 0.0)
+        for y in 0 ..< image.pixelsHigh {
+            for x in 0 ..< image.pixelsWide {
+                guard let color = image.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB) else { continue }
+                let white = color.redComponent * color.alphaComponent
+                weight += white
+                right += white * ((Double(x) + 0.5) / Double(image.pixelsWide) - 0.5) * view.bounds.width
+                down += white * ((Double(y) + 0.5) / Double(image.pixelsHigh) - 0.5) * view.bounds.height
+            }
+        }
+        try #require(weight > 0)
+        #expect(abs(right / weight) < 0.1)
+        #expect(abs(down / weight) < 0.25)
     }
 
     @Test("a pill is as wide as its label however little room its corner offers", arguments: BadgeSize.allCases)

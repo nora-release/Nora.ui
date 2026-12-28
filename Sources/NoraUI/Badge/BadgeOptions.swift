@@ -1,3 +1,5 @@
+import AppKit
+import CodeKit
 import SwiftUI
 import ThemeKit
 
@@ -35,8 +37,12 @@ public enum BadgeSize: String, CaseIterable, Sendable {
         }
     }
 
-    var fontSize: CGFloat {
-        self == .mini ? 9 : 11
+    /// The label's font, its figures an even number of points high as the pill is, so as much room is
+    /// left above them as below.
+    @MainActor var font: NSFont {
+        let font = CodeFont.code(ofSize: self == .mini ? 9 : 11, weight: self == .mini ? .semibold : .medium)
+        let height = (font.capHeight / 2).rounded() * 2
+        return NSFont(descriptor: font.fontDescriptor, size: font.pointSize * height / font.capHeight) ?? font
     }
 
     var padding: CGFloat {
