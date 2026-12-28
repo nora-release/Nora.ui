@@ -1,4 +1,5 @@
 import AppKit
+import ContentKit
 
 @MainActor
 final class MarkdownCodeViewport: NSView {
@@ -87,7 +88,7 @@ final class MarkdownCodeViewport: NSView {
     private func updateDecode(from previous: String?, to next: String) {
         let length = next.utf16.count
         guard let previous, length > previous.utf16.count, next.hasPrefix(previous), window != nil,
-              !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+              StreamTuning.current.decodesCode, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         else {
             decode.reset(length: length)
             decodeTicker.stop()

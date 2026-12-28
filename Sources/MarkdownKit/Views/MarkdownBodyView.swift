@@ -1,5 +1,6 @@
 import AppKit
 import Litext
+import LitextAnimation
 import MarkdownParser
 import MarkdownView
 
@@ -38,6 +39,8 @@ public final class MarkdownBodyView: MarkdownStreamView, MarkdownEmbeddedSelecti
     private var documentOrder: [String] = []
     private var revision: UInt64 = 0
     private var identity: Identity?
+    /// The text has ended, and the last of it is being shown.
+    private var isEnding = false
     private var renderedWidth: CGFloat = 0
     private var lastReportedSize: NSSize = .zero
     private var onHeightChanged: (() -> Void)?
@@ -55,6 +58,12 @@ public final class MarkdownBodyView: MarkdownStreamView, MarkdownEmbeddedSelecti
         textContainerView.addSubview(textLabelView)
         theme = MarkdownBodyTheme.make()
         animator = MarkdownBlurInAnimator()
+        streamLabel.animationPolicy = LTXClosureAnimationPolicy { [weak self] context in
+            guard let self else { return false }
+            // The last of the text fades in as the rest did, and a new style leaves what is fading in to finish.
+            return ((isStreaming || isEnding) && LTXDefaultAnimationPolicy().shouldAnimate(context))
+                || (!context.change.hasInsertion && context.wasAnimating)
+        }
         textLabelView.lineRenderer = decorations
         textLabelView.selectionBackgroundColor = MarkdownStyle.selectionBackground
         textLabelView.setAccessibilityRole(.staticText)
@@ -106,22 +115,22 @@ public final class MarkdownBodyView: MarkdownStreamView, MarkdownEmbeddedSelecti
         let nextIdentity = Identity(conversationID: conversationID, messageID: messageID)
         let identityChanged = identity != nextIdentity
         let sourceChanged = !latestSource.isEqual(to: attributedText)
-        let wasStreaming = self.isStreaming
+        // Text is still arriving, or the last of it still fading in.
+        let isArriving = self.isStreaming || streamLabel.isAnimating
         if identityChanged {
             clearSelection()
             attachments.reset()
             streamIdentity = nextIdentity
             identity = nextIdentity
         }
-        self.isStreaming = isStreaming
         guard identityChanged || sourceChanged else {
-            if !isStreaming { streamLabel.finishAnimations() }
+            setStreaming(isStreaming)
             return
         }
 
-        let appendsText = !identityChanged && wasStreaming && isStreaming
+        // More of the same text, or the same in another style, leaves what is fading in to finish.
+        let continuesText = !identityChanged && isArriving
             && Self.isUTF16Prefix(latestSource.string, of: attributedText.string)
-            && attributedText.length > latestSource.length
         latestSource = attributedText.copy() as! NSAttributedString
         revision &+= 1
         let token = "Nora.MarkdownBody.\(revision)"
@@ -139,12 +148,22 @@ public final class MarkdownBodyView: MarkdownStreamView, MarkdownEmbeddedSelecti
             rendered: [:],
             highlightMaps: [:]
         )
-        if appendsText {
+        if continuesText {
+            self.isStreaming = true
             setContent(content)
+            setStreaming(isStreaming)
         } else {
+            self.isStreaming = isStreaming
             setContentImmediately(content)
             streamLabel.finishAnimations()
         }
+    }
+
+    /// Ending shows what still waits to be drawn at once, where it fades in.
+    private func setStreaming(_ streaming: Bool) {
+        isEnding = !streaming
+        isStreaming = streaming
+        isEnding = false
     }
 
     public override func applyDocument(_ document: NSAttributedString, newContextViews: [NSView], animated: Bool) {

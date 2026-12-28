@@ -90,8 +90,11 @@ public final class MarkdownDocumentView: NSView {
         self.isStreaming = isStreaming
         body.cornerRadius = options.cornerRadius
         embeds.mediaCornerRadius = options.cornerRadius
-        blocks = RichContent.parse(source: source, idPrefix: "document", math: options.formulas,
-                                           diagrams: options.diagrams, pages: options.pages, tableMath: options.formulas)
+        blocks = RichContent.parse(source: source, idPrefix: "document", math: options.formulas, diagrams: options.diagrams,
+                                   pages: options.pages, tableMath: options.formulas, isStreaming: isStreaming)
+        if isStreaming, case let .markdown(text) = blocks.last {
+            blocks[blocks.count - 1] = .markdown(UnfinishedMarkdown.closed(text))
+        }
         rebuild()
     }
 

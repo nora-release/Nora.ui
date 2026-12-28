@@ -57,18 +57,24 @@ final class MarkdownDecodeGlyphs: MarkdownStreamGlyphs {
     /// Letters a second the front moves past the end once the text stops growing.
     private static let closingSpeed = TextReveal.speed
     private static let pause = 0.15
+    /// How many letters show stand-ins, kept until they have cleared: settled code stays so when
+    /// the length in use changes.
+    private var tail = StreamEffect.Decode.tail
     private var length = 0
-    private var front = Double(StreamEffect.Decode.tail)
+    private lazy var front = Double(tail)
     private var lastGrowth = 0.0
     private var lastFrame = 0.0
     var isDark = false
 
-    var isAnimating: Bool { Int(front) < length + StreamEffect.Decode.tail }
+    var isAnimating: Bool { Int(front) < length + tail }
 
     /// The text grew to `length` UTF-16 units while streaming.
     func grow(to length: Int) {
         let now = CACurrentMediaTime()
-        if !isAnimating { front = Double(self.length) }
+        if !isAnimating {
+            front = Double(self.length)
+            tail = StreamEffect.Decode.tail
+        }
         self.length = length
         front = max(front, Double(length))
         lastGrowth = now
@@ -77,20 +83,20 @@ final class MarkdownDecodeGlyphs: MarkdownStreamGlyphs {
 
     func reset(length: Int) {
         self.length = length
-        front = Double(length + StreamEffect.Decode.tail)
+        front = Double(length + tail)
     }
 
     /// Moves the front on past the end once the text has paused, until the tail clears.
     func advance(at time: Double) {
         defer { lastFrame = time }
         guard time - lastGrowth > Self.pause else { return }
-        front = min(Double(length + StreamEffect.Decode.tail), front + (time - lastFrame) * Self.closingSpeed)
+        front = min(Double(length + tail), front + (time - lastFrame) * Self.closingSpeed)
     }
 
     func draw(_ glyphs: NSRange, at origin: NSPoint, in manager: NSLayoutManager, drawSettled: (NSRange) -> Void) {
         let head = Int(front)
-        let tail = NSRange(location: max(0, head - StreamEffect.Decode.tail), length: 0)
-        let characters = NSRange(location: tail.location, length: max(0, min(length, head) - tail.location))
+        let start = max(0, head - tail)
+        let characters = NSRange(location: start, length: max(0, min(length, head) - start))
         guard isAnimating, characters.length > 0, let storage = manager.textStorage, NSMaxRange(characters) <= storage.length,
               let container = manager.textContainers.first
         else { return drawSettled(glyphs) }
@@ -105,7 +111,7 @@ final class MarkdownDecodeGlyphs: MarkdownStreamGlyphs {
             guard index < string.length else { continue }
             let character = Character(string.substring(with: string.rangeOfComposedCharacterSequence(at: index)))
             guard let standIn = StreamEffect.Decode.standIn(for: character, position: index, tick: tick) else { continue }
-            let tint = StreamEffect.Decode.color(distance: head - index, dark: isDark)
+            let tint = StreamEffect.Decode.color(distance: head - index, tail: tail, dark: isDark)
             let font = storage.attribute(.font, at: index, effectiveRange: nil) as? NSFont ?? .monospacedSystemFont(ofSize: 13, weight: .regular)
             let text = NSAttributedString(string: String(standIn), attributes: [
                 .font: font,

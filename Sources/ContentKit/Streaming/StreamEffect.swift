@@ -77,8 +77,8 @@ public enum StreamEffect {
         }
 
         /// The stand-in's colour for a letter `distance` letters behind the front, from 1:
-        /// pink at the front, bluer behind, faint.
-        public static func color(distance: Int, dark: Bool) -> StreamColor {
+        /// pink at the front, bluer behind, faint. `tail` is how many letters show stand-ins.
+        public static func color(distance: Int, tail: Int = Decode.tail, dark: Bool) -> StreamColor {
             let t = min(1, max(0, Double(distance) / Double(tail)))
             let hue = 300 + 120 * (0.5 - t)
             let color = StreamColor.oklch(lightness: dark ? 0.8 : 0.62, chroma: dark ? 0.15 : 0.21, hue: hue)
