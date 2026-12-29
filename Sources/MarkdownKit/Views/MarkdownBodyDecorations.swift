@@ -95,7 +95,8 @@ final class MarkdownBodyLineRenderer: TextLabel.LineRenderer {
                     lineIndex += 1
                     let intersection = NSIntersectionRange(line.stringRange, range)
                     guard intersection.length > 0 else { continue }
-                    let rects = layout.rects(for: intersection)
+                    let isPadded = key == .markdownInlineCode || key == .markdownFootnoteCard
+                    let rects = isPadded ? layout.glyphRects(for: intersection, on: line) : layout.rects(for: intersection)
                     for rect in rects {
                         let local = rect.offsetBy(dx: -line.baselineOrigin.x, dy: -line.baselineOrigin.y)
                         let first = intersection.location == range.location
@@ -193,5 +194,37 @@ final class MarkdownBodyLineRenderer: TextLabel.LineRenderer {
             context.setLineWidth(1)
             context.strokePath()
         }
+    }
+}
+
+private extension TextLabel.Layout {
+    /// The boxes the glyphs of `range` take on `line`, each with the spacing after it. The carets
+    /// `rects(for:)` goes by stand in the middle of that spacing, so where it makes room for padding
+    /// they are half of it away from the letters.
+    func glyphRects(for range: NSRange, on line: TextLabel.LayoutLine) -> [CGRect] {
+        guard let box = rects(for: range).first else { return [] }
+        var extents: [ClosedRange<CGFloat>] = []
+        for run in CTLineGetGlyphRuns(line.line) as? [CTRun] ?? [] {
+            let count = CTRunGetGlyphCount(run)
+            var characters = [CFIndex](repeating: 0, count: count)
+            var positions = [CGPoint](repeating: .zero, count: count)
+            var advances = [CGSize](repeating: .zero, count: count)
+            CTRunGetStringIndices(run, CFRange(), &characters)
+            CTRunGetPositions(run, CFRange(), &positions)
+            CTRunGetAdvances(run, CFRange(), &advances)
+            for glyph in 0 ..< count where NSLocationInRange(characters[glyph], range) {
+                let start = positions[glyph].x
+                extents.append(start ... start + max(0, advances[glyph].width))
+            }
+        }
+        var merged: [ClosedRange<CGFloat>] = []
+        for extent in extents.sorted(by: { $0.lowerBound < $1.lowerBound }) {
+            if let last = merged.last, extent.lowerBound <= last.upperBound + 0.5 {
+                merged[merged.count - 1] = last.lowerBound ... max(last.upperBound, extent.upperBound)
+            } else {
+                merged.append(extent)
+            }
+        }
+        return merged.map { CGRect(x: line.baselineOrigin.x + $0.lowerBound, y: box.minY, width: $0.upperBound - $0.lowerBound, height: box.height) }
     }
 }
