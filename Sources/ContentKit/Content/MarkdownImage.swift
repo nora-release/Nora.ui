@@ -30,6 +30,27 @@ struct MarkdownImage: Equatable {
             return .none
         }
     }
+
+    enum Link: Equatable {
+        case link(address: String, end: String.Index)
+        case unfinished
+        case none
+    }
+
+    /// Reads the `](address "caption")` at `start`, which ends a link around an image.
+    static func readLink(_ source: String, at start: String.Index) -> Link {
+        var reader = MarkdownImageReader(rest: source[start...])
+        do {
+            guard try reader.next() == "]", try reader.next() == "(" else { return .none }
+            let address = try reader.address()
+            try reader.caption()
+            return .link(address: address, end: reader.rest.startIndex)
+        } catch .unfinished {
+            return .unfinished
+        } catch {
+            return .none
+        }
+    }
 }
 
 private struct MarkdownImageReader {

@@ -102,6 +102,10 @@ enum MarkdownSamples {
     ![shields](https://img.shields.io/badge/Nora.ui-Swift%20package-white?labelColor=black&style=flat-square)
 
     ![Gallery Image](https://picsum.photos/id/1016/1200/800)
+
+    An HTML tag may say how large a picture is, and a link around a picture opens when it is clicked.
+
+    <a href="https://github.com/nora-release/Nora.ui"><img alt="Nora.ui on GitHub" src="https://picsum.photos/id/1018/1200/800" width="240"></a>
     """#
 
     static let videos = #"""

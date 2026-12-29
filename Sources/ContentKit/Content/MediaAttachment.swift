@@ -12,12 +12,16 @@ public struct MediaAttachment: Identifiable, Equatable, Sendable {
     public var mimeType: String?
     public var kind: Kind
     public var isInline: Bool
+    /// How large the picture is asked to be; its own size without it.
+    public var size: MediaSize?
+    /// Where the picture leads when it is clicked, rather than to a larger view of itself.
+    public var link: String?
     /// Set when this picture is one a drawing tool is making or has just made.
     public var generation: ImageGeneration?
 
     public var isDirectory: Bool { Self.isDirectoryMIMEType(mimeType) }
 
-    public init(id: String, name: String, source: String, mimeType: String? = nil, kind: Kind? = nil, isInline: Bool = false, isDirectory: Bool = false, generation: ImageGeneration? = nil) {
+    public init(id: String, name: String, source: String, mimeType: String? = nil, kind: Kind? = nil, isInline: Bool = false, isDirectory: Bool = false, size: MediaSize? = nil, link: String? = nil, generation: ImageGeneration? = nil) {
         self.id = id
         self.name = name
         self.source = source
@@ -25,6 +29,8 @@ public struct MediaAttachment: Identifiable, Equatable, Sendable {
         self.mimeType = directory ? Self.directoryMIMEType : mimeType
         self.kind = directory ? .file : kind ?? Self.inferredKind(name: name, mimeType: mimeType)
         self.isInline = isInline
+        self.size = size
+        self.link = link
         self.generation = generation
     }
 

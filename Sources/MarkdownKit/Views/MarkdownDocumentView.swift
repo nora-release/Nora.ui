@@ -67,6 +67,7 @@ public final class MarkdownDocumentView: NSView {
         body.onLayoutContent = { [weak self] in self?.embeds.layout() }
         embeds.urlProvider = Self.url
         embeds.onCopy = { [weak self] text in self?.copy(text) }
+        embeds.onOpenLink = { [weak self] url in self?.onOpenLink?(url) }
         embeds.onSizeChanged = { [weak self] id, size, baseline in self?.embed(id, is: .init(size: size, baselineOffset: baseline)) }
         embeds.onOpen = { [weak self] attachment in
             guard let url = Self.location(attachment) else { return }

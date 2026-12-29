@@ -14,8 +14,8 @@ public struct SkillTag: Equatable, Sendable {
     }
 
     public init?(htmlLabel: String, htmlName: String, htmlSourceRepo: String? = nil) {
-        self.init(label: Self.decodeEntities(htmlLabel), name: Self.decodeEntities(htmlName),
-                  sourceRepo: htmlSourceRepo.map(Self.decodeEntities))
+        self.init(label: htmlLabel.decodingHTMLEntities, name: htmlName.decodingHTMLEntities,
+                  sourceRepo: htmlSourceRepo?.decodingHTMLEntities)
     }
 
     public init?(url: URL) {
@@ -116,13 +116,5 @@ public struct SkillTag: Equatable, Sendable {
 
     public var tooltip: String {
         [label, name == label ? nil : name, sourceRepo].compactMap { $0 }.joined(separator: "\n")
-    }
-
-    private static func decodeEntities(_ value: String) -> String {
-        var result = value
-        for (entity, replacement) in [("&quot;", "\""), ("&apos;", "'"), ("&lt;", "<"), ("&gt;", ">"), ("&amp;", "&")] {
-            result = result.replacingOccurrences(of: entity, with: replacement)
-        }
-        return result
     }
 }

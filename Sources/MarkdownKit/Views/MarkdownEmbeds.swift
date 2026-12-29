@@ -14,6 +14,8 @@ public final class MarkdownEmbeds: NSObject {
     public var onSizeChanged: ((_ id: String, _ size: NSSize, _ baselineOffset: CGFloat?) -> Void)?
     /// Opens a file, film or sound; a picture opens in the viewer.
     public var onOpen: ((MediaAttachment) -> Void)?
+    /// Opens the link around a picture; without it such a picture opens in the viewer too.
+    public var onOpenLink: ((URL) -> Void)?
     public var onAnnotate: ((MediaAttachment, URL) -> Void)?
     public var onRetryGeneration: ((_ callID: String) -> Void)?
     public var onCopy: ((String) -> Void)?
@@ -54,6 +56,7 @@ public final class MarkdownEmbeds: NSObject {
             media[attachment.id] = view
             view.cornerRadius = mediaCornerRadius
             if view.superview !== body { body.addSubview(view) }
+            view.onOpenLink = onOpenLink == nil ? nil : { [weak self] in self?.onOpenLink?($0) }
             view.configure(attachment: attachment, urlProvider: urlProvider ?? Self.localURL, onHeightChanged: { [weak self, weak view] in
                 guard let self, let view, view.bounds.width > 0 else { return }
                 onSizeChanged?(attachment.id, view.measuredSize(width: self.body?.bounds.width ?? view.bounds.width), nil)

@@ -101,6 +101,15 @@ final class MarkdownAttachments {
                 result.addAttribute(.litextAttachment, value: empty, range: plainRange)
             }
         }
+        // CoreText takes the empty lines after a line break that is spaced out into that break's own line,
+        // and the rule or the spacer on them is not laid out.
+        let string = result.string as NSString
+        var lineBreak = string.range(of: "\n", options: .literal)
+        while lineBreak.location != NSNotFound {
+            result.removeAttribute(.kern, range: lineBreak)
+            let next = NSMaxRange(lineBreak)
+            lineBreak = string.range(of: "\n", options: .literal, range: NSRange(location: next, length: string.length - next))
+        }
         result.enumerateAttribute(.markdownSpacer, in: all) { value, range, _ in
             guard value as? Bool == true else { return }
             let paragraph = (result.attribute(.paragraphStyle, at: range.location, effectiveRange: nil) as? NSParagraphStyle)?.mutableCopy()

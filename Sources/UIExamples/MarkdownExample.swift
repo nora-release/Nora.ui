@@ -61,7 +61,7 @@ struct MarkdownExample: View {
         section("Media")
         MarkdownDemo(
             title: "Images",
-            note: "Add ! and wrap the alt text in [ ], then the link for the image in parentheses ( ). It may be a URL, a path or a data URI.",
+            note: "Add ! and wrap the alt text in [ ], then the link for the image in parentheses ( ). It may be a URL, a path or a data URI. The width and height of an <img> are kept to.",
             source: MarkdownSamples.images
         )
         MarkdownDemo(title: "Videos", source: MarkdownSamples.videos)

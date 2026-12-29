@@ -57,6 +57,9 @@ private struct RichContentParser {
     private static let chatHTML = try! NSRegularExpression(pattern: #"^<(lobeartifact|lobethinking|think|localfile|mention|use-skill|skill|tool|svg|details|table|div|iframe|img|audio|video|recording)\b([^>]*)>"#, options: .caseInsensitive)
     private static let documentHTMLBlocks = try! NSRegularExpression(pattern: #"^<(lobeartifact|lobethinking|think|localfile|mention|use-skill|skill|tool|svg|details|table|div|iframe|img|audio|video|recording|h[1-6]|p|blockquote|ul|ol|dl|figure|section|article|header|footer|main|nav|aside|pre|html|body|center|hr|br|picture)\b([^>]*)>"#, options: .caseInsensitive)
 
+    private nonisolated(unsafe) static let linkOpening = /<a(\s[^>]*)>\s*/.ignoresCase()
+    private nonisolated(unsafe) static let linkClosing = /\s*<\/a\s*>/.ignoresCase()
+
     public func parse() -> [ContentBlock] {
         var blocks: [ContentBlock] = []
         var pending = ""
@@ -102,17 +105,16 @@ private struct RichContentParser {
                     continue
                 }
             }
-            if remaining.hasPrefix("![") {
-                let reading = MarkdownImage.read(source, at: index)
-                if case let .image(image) = reading {
+            if let first = remaining.first, first == "!" || first == "[" || first == "<" {
+                let reading = linkedPicture(at: index, ordinal: ordinal) ?? picture(at: index, ordinal: ordinal)
+                if case let .picture(picture, end) = reading {
                     flush()
-                    let name = image.title.isEmpty ? URL(string: image.address)?.lastPathComponent ?? "Image" : image.title
-                    blocks.append(.attachment(.init(id: "\(idPrefix)-image-\(ordinal)", name: name, source: image.address, kind: .image, isInline: true)))
+                    blocks.append(.attachment(picture))
                     ordinal += 1
-                    index = image.end
+                    index = end
                     continue
                 }
-                if isStreaming, reading == .unfinished { break }
+                if isStreaming, case .unfinished = reading { break }
             }
             if remaining.hasPrefix("<"), let element = htmlElement(at: index) {
                 let id = "\(idPrefix)-rich-\(ordinal)"
@@ -144,9 +146,9 @@ private struct RichContentParser {
                         label = element.attributes["label"] ?? element.attributes["display-name"] ?? element.attributes["name"] ?? element.body
                         pending += markdownLiteral(label)
                     }
-                } else if ["img", "audio", "video", "recording"].contains(element.tag), let url = element.attributes["src"] ?? mediaSource(in: element.body), !url.isEmpty {
+                } else if ["audio", "video", "recording"].contains(element.tag), let url = element.attributes["src"] ?? mediaSource(in: element.body), !url.isEmpty {
                     flush()
-                    let kind: MediaAttachment.Kind = element.tag == "img" ? .image : element.tag == "video" ? .video : .audio
+                    let kind: MediaAttachment.Kind = element.tag == "video" ? .video : .audio
                     blocks.append(.attachment(.init(id: id, name: element.attributes["alt"] ?? element.attributes["title"] ?? URL(string: url)?.lastPathComponent ?? element.tag, source: url, mimeType: element.attributes["type"], kind: kind, isInline: true)))
                     ordinal += 1
                 } else {
@@ -173,6 +175,52 @@ private struct RichContentParser {
         }
         flush()
         return blocks
+    }
+
+    private enum PictureReading {
+        case picture(MediaAttachment, end: String.Index)
+        /// Everything to the end of the source could begin a picture.
+        case unfinished
+    }
+
+    /// The picture that starts here, as `![title](address)` or an `<img>`.
+    private func picture(at index: String.Index, ordinal: Int) -> PictureReading? {
+        if source[index...].hasPrefix("![") {
+            switch MarkdownImage.read(source, at: index) {
+            case let .image(image):
+                let name = image.title.isEmpty ? URL(string: image.address)?.lastPathComponent ?? "Image" : image.title
+                return .picture(.init(id: "\(idPrefix)-image-\(ordinal)", name: name, source: image.address, kind: .image, isInline: true), end: image.end)
+            case .unfinished: return .unfinished
+            case .none: return nil
+            }
+        }
+        guard source[index...].prefix(4).lowercased() == "<img", let element = htmlElement(at: index), element.tag == "img",
+              let address = element.attributes["src"]?.decodingHTMLEntities, !address.isEmpty else { return nil }
+        let name = (element.attributes["alt"] ?? element.attributes["title"])?.decodingHTMLEntities ?? URL(string: address)?.lastPathComponent ?? element.tag
+        return .picture(.init(id: "\(idPrefix)-rich-\(ordinal)", name: name, source: address, mimeType: element.attributes["type"], kind: .image, isInline: true,
+                              size: MediaSize(width: element.attributes["width"], height: element.attributes["height"])), end: element.end)
+    }
+
+    /// The picture that is all of the link that starts here, as `[![title](address)](link)` or an `<a>`.
+    private func linkedPicture(at index: String.Index, ordinal: Int) -> PictureReading? {
+        let remaining = source[index...]
+        if remaining.hasPrefix("[!") || remaining.hasPrefix("[<") {
+            let reading = picture(at: source.index(after: index), ordinal: ordinal)
+            guard case .picture(var picture, let end)? = reading else { return reading }
+            switch MarkdownImage.readLink(source, at: end) {
+            case let .link(address, end):
+                picture.link = address
+                return .picture(picture, end: end)
+            case .unfinished: return .unfinished
+            case .none: return nil
+            }
+        }
+        guard remaining.hasPrefix("<a") || remaining.hasPrefix("<A"), let opening = remaining.prefixMatch(of: Self.linkOpening),
+              let address = tagAttributes(String(opening.output.1))["href"]?.decodingHTMLEntities, !address.isEmpty,
+              case .picture(var picture, let end)? = picture(at: opening.range.upperBound, ordinal: ordinal),
+              let closing = source[end...].prefixMatch(of: Self.linkClosing) else { return nil }
+        picture.link = address
+        return .picture(picture, end: closing.range.upperBound)
     }
 
     /// Where the table that starts on this line ends, when one does.

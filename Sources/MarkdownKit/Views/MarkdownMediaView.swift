@@ -35,6 +35,8 @@ public final class MarkdownMediaView: NSView {
     var cornerRadius: CGFloat = 8 { didSet { if cornerRadius != oldValue { updateAppearance() } } }
     /// Offered over this image when the host says it takes it.
     public var imageAction: ImageAction? { didSet { updateImageAction() } }
+    /// Opens the link around a picture. Without it a click shows such a picture larger, as it does any other.
+    public var onOpenLink: ((URL) -> Void)?
     /// Offers "Annotate…" in the image's menu, handed the image's local file.
     public var onAnnotate: ((MediaAttachment, URL) -> Void)?
     var isPerformingImageAction = false
@@ -50,6 +52,7 @@ public final class MarkdownMediaView: NSView {
     private var videoSize: NSSize?
     private(set) var isImageAvailable = false
     private var isPlaying = false
+    private var isShownAsBadge = false
     private let skeleton = CAGradientLayer()
     private lazy var hover = MarkdownHoverTracker(view: self) { [weak self] _, _ in
         self?.updateImageAction()
@@ -81,7 +84,7 @@ public final class MarkdownMediaView: NSView {
         skeleton.isHidden = true
         imageView.imageScaling = .scaleProportionallyDown
         imageView.animates = true
-        imageView.onOpen = { [weak self] in self?.openImagePreview() ?? false }
+        imageView.onOpen = { [weak self] in self?.openLink() == true || self?.openImagePreview() == true }
         imageView.onFocusChanged = { [weak self] in self?.updateImageAction() }
         imageView.onContextClick = { [weak self] in self?.openImageMenu(with: $0) ?? false }
         playerView.controlsStyle = .inline
@@ -125,7 +128,8 @@ public final class MarkdownMediaView: NSView {
         imageView.isHidden = attachment.kind != .image
         nameLabel.isHidden = attachment.kind != .file
         imageView.setAccessibilityLabel(attachment.name)
-        imageView.setAccessibilityHelp("Open preview")
+        imageView.isLink = link != nil
+        imageView.setAccessibilityHelp(link == nil ? "Open preview" : "Open link")
         imageView.setAccessibilityIdentifier("markdown.media.image.\(attachment.id)")
         playerView.isHidden = true
         audioView.isHidden = attachment.kind != .audio
@@ -184,6 +188,7 @@ public final class MarkdownMediaView: NSView {
                 }
                 isLoading = false
                 imageView.isPreviewEnabled = attachment.kind == .image && isImageAvailable
+                imageView.toolTip = link?.absoluteString
                 statusLabel.isHidden = true
                 updateSkeleton()
                 updateAppearance()
@@ -200,7 +205,8 @@ public final class MarkdownMediaView: NSView {
                 if attachment.kind == .image {
                     imageView.image = fallbackImage()
                     imageSize = NSSize(width: 256, height: 256)
-                    imageView.toolTip = "Media unavailable"
+                    imageView.isPreviewEnabled = link != nil
+                    imageView.toolTip = link?.absoluteString ?? "Media unavailable"
                     imageView.setAccessibilityValue("Media unavailable")
                 }
                 updateSkeleton()
@@ -274,7 +280,9 @@ public final class MarkdownMediaView: NSView {
             let status = ImageGenerationTiming.statusHeight(generation.phase)
             return NSSize(width: box.width, height: box.height + status)
         }
-        if attachment.kind == .image, let imageSize {
+        if attachment.kind == .image, isImageAvailable, let imageSize,
+           let size = attachment.size?.fitted(aspectRatio: imageSize.width / imageSize.height, in: available) { return size }
+        if attachment.kind == .image, attachment.size == nil, let imageSize {
             let scale = min(1, available / max(1, imageSize.width))
             return NSSize(width: imageSize.width * scale, height: imageSize.height * scale)
         }
@@ -295,6 +303,7 @@ public final class MarkdownMediaView: NSView {
             let status = ImageGenerationTiming.statusHeight(generation.phase)
             return NSSize(width: box.width, height: box.height + status)
         }
+        if attachment.kind == .image, let size = attachment.size?.fitted(aspectRatio: nil, in: available) { return size }
         let height: CGFloat
         switch attachment.kind {
         case .image: height = min(280, max(120, available * 0.6))
@@ -385,7 +394,7 @@ public final class MarkdownMediaView: NSView {
             imageView.imageScaling = .scaleAxesIndependently
             imageView.frame = NSRect(x: (imageBounds.width - size.width) / 2, y: (imageBounds.height - size.height) / 2, width: size.width, height: size.height)
         } else {
-            imageView.imageScaling = .scaleProportionallyDown
+            imageView.imageScaling = attachment?.size == nil ? .scaleProportionallyDown : .scaleProportionallyUpOrDown
             imageView.frame = imageBounds
         }
         revealView.frame = imageBounds
@@ -413,7 +422,11 @@ public final class MarkdownMediaView: NSView {
         skeleton.frame = NSRect(x: -bounds.width, y: 0, width: bounds.width * 3, height: bounds.height)
         CATransaction.commit()
         updateSkeleton()
+        if isBadge != isShownAsBadge { updateAppearance() }
     }
+
+    /// Whether it is a picture no taller than a badge or an icon, which a frame would crowd.
+    private var isBadge: Bool { attachment?.kind == .image && isImageAvailable && !cropsImageToFill && bounds.height <= 48 }
 
     /// Where the image is actually drawn: the whole view when it is cropped
     /// to fill, else the fitted image centered in the image view, which can
@@ -422,7 +435,8 @@ public final class MarkdownMediaView: NSView {
         let frame = imageView.frame
         guard !cropsImageToFill, let imageSize, imageSize.width > 0, imageSize.height > 0,
               frame.width > 0, frame.height > 0 else { return frame }
-        let scale = min(1, frame.width / imageSize.width, frame.height / imageSize.height)
+        let fitting = min(frame.width / imageSize.width, frame.height / imageSize.height)
+        let scale = attachment?.size == nil ? min(1, fitting) : fitting
         let size = NSSize(width: imageSize.width * scale, height: imageSize.height * scale)
         return NSRect(x: frame.midX - size.width / 2, y: frame.midY - size.height / 2, width: size.width, height: size.height)
     }
@@ -431,8 +445,9 @@ public final class MarkdownMediaView: NSView {
         effectiveAppearance.performAsCurrentDrawingAppearance {
             let isAudio = attachment?.kind == .audio
             // A drawing's box draws its own rounded shape, so no frame or fill shows around it.
-            let isBare = isAudio || attachment?.generation != nil
-            layer?.cornerRadius = isAudio ? 0 : attachment?.kind == .video && isLoading ? max(12, cornerRadius) : cornerRadius
+            isShownAsBadge = isBadge
+            let isBare = isAudio || isShownAsBadge || attachment?.generation != nil
+            layer?.cornerRadius = isAudio || isShownAsBadge ? 0 : attachment?.kind == .video && isLoading ? max(12, cornerRadius) : cornerRadius
             layer?.borderWidth = isBare ? 0 : 1
             layer?.borderColor = MarkdownStyle.border.usingColorSpace(.sRGB)?.cgColor
             layer?.backgroundColor = isBare ? NSColor.clear.cgColor : MarkdownStyle.controlBackground.usingColorSpace(.sRGB)?.cgColor
@@ -544,6 +559,14 @@ public final class MarkdownMediaView: NSView {
         return true
     }
 
+    private var link: URL? { onOpenLink == nil ? nil : attachment?.link.flatMap(URL.init(string:)) }
+
+    private func openLink() -> Bool {
+        guard let link, let onOpenLink else { return false }
+        onOpenLink(link)
+        return true
+    }
+
     private func openImagePreview() -> Bool {
         guard attachment?.kind == .image, !isLoading, isImageAvailable, imageView.image != nil, let onOpen else { return false }
         onOpen()
@@ -568,7 +591,10 @@ public final class MarkdownMediaView: NSView {
 
     func imageMenuItems() -> [MarkdownMenuItem] {
         guard attachment?.kind == .image, isImageAvailable, imageURL != nil else { return [] }
-        var items = [
+        var items = link == nil ? [] : [
+            imageMenuItem("link", title: "Open link", icon: .link01) { _ = $0.openLink() },
+        ]
+        items += [
             imageMenuItem("open", title: "Open preview", icon: .squareArrowUpRight) { _ = $0.openImagePreview() },
             imageMenuItem("copy", title: "Copy image", icon: .copy01) { $0.copyAvailableImage() },
             imageMenuItem("save", title: "Save Image…", icon: .download04) { $0.saveAvailableImage() },
@@ -659,10 +685,12 @@ final class MarkdownPreviewImageView: NSImageView {
     var onFocusChanged: (() -> Void)?
     /// Offered each click that asks for a menu; true takes it.
     var onContextClick: ((NSEvent) -> Bool)?
+    /// Whether a click leads elsewhere rather than to a larger view.
+    var isLink = false
     var isPreviewEnabled = false {
         didSet {
             guard oldValue != isPreviewEnabled else { return }
-            setAccessibilityRole(isPreviewEnabled ? .button : .image)
+            setAccessibilityRole(isPreviewEnabled ? isLink ? .link : .button : .image)
             setAccessibilityEnabled(isPreviewEnabled)
             if !isPreviewEnabled, window?.firstResponder === self {
                 window?.makeFirstResponder(nil)
@@ -734,7 +762,7 @@ final class MarkdownPreviewImageView: NSImageView {
         super.resetCursorRects()
         guard isPreviewEnabled, let rect = MarkdownVisibility.cursorRect(for: self) else { return }
         let cursor: NSCursor
-        if #available(macOS 15, *) { cursor = .zoomIn } else { cursor = .pointingHand }
+        if #available(macOS 15, *), !isLink { cursor = .zoomIn } else { cursor = .pointingHand }
         addCursorRect(rect, cursor: cursor)
     }
 
