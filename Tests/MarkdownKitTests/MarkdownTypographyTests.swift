@@ -74,6 +74,36 @@ struct MarkdownTypographyTests {
         #expect(view.height(width: 600) < tall)
     }
 
+    @Test("A picture comes from where the owner says it is", .timeLimit(.minutes(1)))
+    func ownMedia() async throws {
+        let picture = NSImage(size: NSSize(width: 40, height: 20), flipped: false) { rect in
+            NSColor.black.setFill()
+            rect.fill()
+            return true
+        }
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).tiff")
+        try #require(picture.tiffRepresentation).write(to: file)
+        defer { try? FileManager.default.removeItem(at: file) }
+        let view = MarkdownDocumentView(frame: NSRect(x: 0, y: 0, width: 400, height: 400))
+        defer { view.invalidate() }
+        let window = NSWindow(contentRect: view.frame, styleMask: .borderless, backing: .buffered, defer: true)
+        window.contentView = view
+        var asked: [String] = []
+        view.mediaURLProvider = { attachment in
+            asked.append(attachment.source)
+            return file
+        }
+        view.configure(source: "![A picture](private:1)")
+        view.layoutSubtreeIfNeeded()
+        let waiting = view.height(width: 400)
+        while view.height(width: 400) == waiting {
+            try await Task.sleep(for: .milliseconds(10))
+            view.layoutSubtreeIfNeeded()
+        }
+        #expect(asked == ["private:1"])
+        #expect(view.height(width: 400) < waiting)
+    }
+
     @Test("Folding a code block makes the document shorter")
     func foldsCode() async throws {
         let view = MarkdownDocumentView(frame: NSRect(x: 0, y: 0, width: 600, height: 400))

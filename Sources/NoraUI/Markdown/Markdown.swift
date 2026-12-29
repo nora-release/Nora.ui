@@ -1,3 +1,4 @@
+import ContentKit
 import MarkdownKit
 import SwiftUI
 import ThemeKit
@@ -20,6 +21,7 @@ public struct Markdown: View {
     let source: String
     let options: MarkdownDocumentView.Options
     let animated: Bool
+    let mediaURL: (@MainActor (String) async throws -> URL)?
     @Environment(\.openURL) private var openURL
 
     /// - Parameters:
@@ -36,14 +38,18 @@ public struct Markdown: View {
     ///   - enableHtmlPreview: Shows `html` fences as the pages they are, without running their scripts.
     ///   - enableGithubAlert: Draws a quote that opens with `[!NOTE]` and the like as GitHub does.
     ///   - showFootnotes: Lists the footnotes under the document.
+    ///   - mediaURL: Finds where the picture, film or sound at an address is, for an app that
+    ///     fetches them itself: a file it saved, say. One it throws for shows as unavailable.
     public init(
         _ children: String, variant: MarkdownVariant = .default, fontSize: CGFloat? = nil, headerMultiple: CGFloat? = nil,
         marginMultiple: CGFloat? = nil, lineHeight: CGFloat? = nil, borderRadius: CGFloat = 8, animated: Bool = false,
         enableLatex: Bool = true, enableMermaid: Bool = true, enableHtmlPreview: Bool = false,
-        enableGithubAlert: Bool = false, showFootnotes: Bool = true
+        enableGithubAlert: Bool = false, showFootnotes: Bool = true,
+        mediaURL: (@MainActor (String) async throws -> URL)? = nil
     ) {
         source = children
         self.animated = animated
+        self.mediaURL = mediaURL
         let base: MarkdownTypography = variant == .chat ? .chat : .document
         options = .init(
             typography: .init(
@@ -57,7 +63,7 @@ public struct Markdown: View {
     }
 
     public var body: some View {
-        MarkdownDocument(source: source, options: options, animated: animated) { openURL($0) }
+        MarkdownDocument(source: source, options: options, animated: animated, mediaURL: mediaURL) { openURL($0) }
     }
 }
 
@@ -66,9 +72,15 @@ private struct MarkdownDocument: NSViewRepresentable {
     let source: String
     let options: MarkdownDocumentView.Options
     let animated: Bool
+    let mediaURL: (@MainActor (String) async throws -> URL)?
     let onOpenLink: (URL) -> Void
     /// Counts the times the document changed its own height, such as when a diagram was drawn.
     @State private var changes = 0
+
+    private var mediaURLProvider: MediaURLProvider? {
+        guard let mediaURL else { return nil }
+        return { attachment in try await mediaURL(attachment.source) }
+    }
 
     func makeNSView(context _: Context) -> MarkdownDocumentView {
         MarkdownPopups.useUI()
@@ -80,6 +92,7 @@ private struct MarkdownDocument: NSViewRepresentable {
         _ = changes
         view.onHeightChange = nil
         view.onOpenLink = onOpenLink
+        view.mediaURLProvider = mediaURLProvider
         view.configure(source: source, options: options, isStreaming: animated)
         view.onHeightChange = { Task { changes += 1 } }
     }

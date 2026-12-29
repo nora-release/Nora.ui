@@ -69,7 +69,7 @@ let package = Package(
         ),
         .target(
             name: "NoraUI",
-            dependencies: ["ThemeKit", "Hugeicons", "CodeKit", "MarkdownKit", "MathKit"],
+            dependencies: ["ThemeKit", "Hugeicons", "ContentKit", "CodeKit", "MarkdownKit", "MathKit"],
             resources: [
                 .process("ProgressiveBlur/ProgressiveBlur.metal"),
                 .process("EmojiPicker/Emoji.json"),

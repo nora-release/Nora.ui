@@ -264,6 +264,7 @@ private struct MarkdownAPIs: View {
                 .init(property: "enableHtmlPreview", description: "Shows html fences as the pages they are, without running their scripts", type: "Bool", defaultValue: "false"),
                 .init(property: "enableGithubAlert", description: "Draws a quote that opens with [!NOTE] and the like as GitHub does", type: "Bool", defaultValue: "false"),
                 .init(property: "showFootnotes", description: "Lists the footnotes under the document", type: "Bool", defaultValue: "true"),
+                .init(property: "mediaURL", description: "Finds where the picture, film or sound at an address is, for an app that fetches them itself", type: "((String) async throws -> URL)?", defaultValue: "-"),
             ])
             SwiftUI.Text("A link opens with the openURL action of the environment.")
                 .font(.app(size: 13))

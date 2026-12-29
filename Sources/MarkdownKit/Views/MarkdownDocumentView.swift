@@ -36,6 +36,11 @@ public final class MarkdownDocumentView: NSView {
     public var onOpenLink: ((URL) -> Void)?
     /// The document is another height than it was, as when a diagram was drawn or code folded.
     public var onHeightChange: (() -> Void)?
+    /// Finds where a picture, film or sound is, for an owner that fetches them itself; without it
+    /// each is loaded from the address it is written with. Set it before the source.
+    public var mediaURLProvider: MediaURLProvider? {
+        didSet { embeds.urlProvider = mediaURLProvider ?? Self.url }
+    }
 
     private let body = MarkdownBodyView()
     private let embeds = MarkdownEmbeds()
